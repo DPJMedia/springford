@@ -9,6 +9,7 @@ import { ARTICLE_LIST_COLUMNS } from "@/lib/supabase/articleQueries";
 import Link from "next/link";
 import { usePageTracking } from "@/lib/analytics/usePageTracking";
 import { useTenant } from "@/lib/tenant/TenantProvider";
+import { RECAP_SECTION, recapsEnabled } from "@/lib/meeting-recaps/shared";
 
 // Define category filters for Town Council section
 const TOWN_COUNCIL_FILTERS = [
@@ -43,7 +44,7 @@ export default function SectionPage({ section, initialArticles }: { section: str
   const [loading, setLoading] = useState(!initialArticles);
   const [selectedFilter, setSelectedFilter] = useState("all");
   const supabase = createClient();
-  const { id: tenantId } = useTenant();
+  const { id: tenantId, slug: tenantSlug } = useTenant();
 
   // Track section page view
   usePageTracking({
@@ -54,6 +55,7 @@ export default function SectionPage({ section, initialArticles }: { section: str
 
   const sectionTitle = SECTION_TITLES[section] || section.charAt(0).toUpperCase() + section.slice(1);
   const showFilters = section === "town-council";
+  const isRecapSection = section === RECAP_SECTION && recapsEnabled(tenantSlug);
 
   useEffect(() => {
     async function fetchArticlesBySection() {
@@ -127,6 +129,12 @@ export default function SectionPage({ section, initialArticles }: { section: str
             <p className="text-[color:var(--color-medium)]">
               {filteredArticles.length} {filteredArticles.length === 1 ? "article" : "articles"}
             </p>
+            {isRecapSection && <Link
+              href="/meeting-recaps/subscribe"
+              className="mt-4 inline-flex rounded-full bg-[color:var(--color-riviera-blue)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90"
+            >
+              Subscribe to Meeting Recaps
+            </Link>}
           </div>
 
           {/* Category Filters (only for Town Council) */}
@@ -159,7 +167,7 @@ export default function SectionPage({ section, initialArticles }: { section: str
           ) : filteredArticles.length === 0 ? (
             <div className="bg-white rounded-lg p-12 text-center">
               <p className="text-[color:var(--color-medium)]">
-                No articles found {selectedFilter !== "all" && `in "${TOWN_COUNCIL_FILTERS.find(f => f.value === selectedFilter)?.label}"`}
+                {isRecapSection ? "Recaps will appear here as they are published." : <>No articles found {selectedFilter !== "all" && `in "${TOWN_COUNCIL_FILTERS.find(f => f.value === selectedFilter)?.label}"`}</>}
               </p>
             </div>
           ) : (

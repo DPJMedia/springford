@@ -16,6 +16,7 @@ import { ARTICLE_LIST_COLUMNS } from "@/lib/supabase/articleQueries";
 import { type HomeFeed } from "@/lib/articles/homeFeed";
 import { parseStoredSectionConfig } from "@/lib/tenant/sectionConfigStorage";
 import { useTenant } from "@/lib/tenant/TenantProvider";
+import { RECAP_SECTION, recapsEnabled } from "@/lib/meeting-recaps/shared";
 
 // Ad slot wrapper component
 function AdSlot({
@@ -236,11 +237,13 @@ function ArticleCard({ article, size = "default" }: { article: Article; size?: "
 function NewsSection({
   title,
   articles,
-  sectionName
+  sectionName,
+  recapIntro = false,
 }: {
   title: string;
   articles: Article[];
   sectionName: string;
+  recapIntro?: boolean;
 }) {
   const isLatest = sectionName.toLowerCase() === "latest";
   const visibleArticles = isLatest ? articles.slice(0, 6) : articles.slice(0, 3);
@@ -262,7 +265,11 @@ function NewsSection({
       </div>
       {articles.length === 0 ? (
         <div className="bg-white rounded-lg p-8 text-center border-2 border-dashed border-gray-300">
-          <p className="text-[color:var(--color-medium)]">No articles in this section yet</p>
+          <p className="text-[color:var(--color-medium)]">{recapIntro ? "Recaps will appear here as they are published." : "No articles in this section yet"}</p>
+          {recapIntro && <div className="mt-5 flex flex-wrap items-center justify-center gap-4">
+            <Link href="/section/meeting-recaps" className="text-sm font-semibold text-[color:var(--color-riviera-blue)] hover:underline">View recaps →</Link>
+            <Link href="/meeting-recaps/subscribe" className="rounded-full bg-[color:var(--color-riviera-blue)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90">Subscribe</Link>
+          </div>}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -276,7 +283,7 @@ function NewsSection({
 }
 
 export default function Home({ initialFeed }: { initialFeed: HomeFeed | null }) {
-  const { id: tenantId, section_config: sectionConfig } = useTenant();
+  const { id: tenantId, slug: tenantSlug, section_config: sectionConfig } = useTenant();
   const [heroArticle, setHeroArticle] = useState<Article | null>(initialFeed?.hero ?? null);
   const [featuredArticles, setFeaturedArticles] = useState<Article[]>(initialFeed?.featured ?? []);
   const [editorsPicks, setEditorsPicks] = useState<Article[]>(initialFeed?.picks ?? []);
@@ -731,7 +738,7 @@ export default function Home({ initialFeed }: { initialFeed: HomeFeed | null }) 
                   {(() => {
                     const rendered = sectionEntries
                       .map((e) => ({ ...e, articles: sectionArticles[e.slug] || [] }))
-                      .filter((sec) => sec.articles.length > 0);
+                      .filter((sec) => sec.articles.length > 0 || (sec.slug === RECAP_SECTION && recapsEnabled(tenantSlug)));
                     // Interleave the two main-content ad slots after the 2nd and 5th section.
                     const adAfterIndex: Record<number, string> = {
                       1: "homepage-content-middle-1",
@@ -739,7 +746,7 @@ export default function Home({ initialFeed }: { initialFeed: HomeFeed | null }) 
                     };
                     return rendered.map((sec, i) => (
                       <Fragment key={sec.slug}>
-                        <NewsSection title={sec.label} articles={sec.articles} sectionName={sec.slug} />
+                        <NewsSection title={sec.label} articles={sec.articles} sectionName={sec.slug} recapIntro={sec.slug === RECAP_SECTION && recapsEnabled(tenantSlug) && sec.articles.length === 0} />
                         {adAfterIndex[i] && (
                           <div className="relative pt-8 hidden lg:block">
                             <AdSlot slot={adAfterIndex[i]} className="w-full" />

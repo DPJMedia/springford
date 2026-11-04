@@ -12,6 +12,7 @@ import { NotificationBell } from "./NotificationBell";
 import { SearchDropdown } from "./SearchDropdown";
 import { trackSectionClick } from "@/lib/analytics/tracker";
 import { useTenant } from "@/lib/tenant/TenantProvider";
+import { RECAP_SECTION, recapsEnabled } from "@/lib/meeting-recaps/shared";
 
 export function Header() {
   const [user, setUser] = useState<User | null>(null);
@@ -31,7 +32,7 @@ export function Header() {
   const supabase = createClient();
   const pathname = usePathname();
   const [showCalendarDot, setShowCalendarDot] = useState(false);
-  const { id: tenantId, name: siteName, section_config: sectionConfig } = useTenant();
+  const { id: tenantId, slug: tenantSlug, name: siteName, section_config: sectionConfig } = useTenant();
 
   // Calendar "new events" red dot: shows when this tenant has an event created since this
   // browser last opened the calendar. Persisted per browser (works signed-in or anonymous)
@@ -94,7 +95,10 @@ export function Header() {
     fetchSectionsWithContent();
   }, [supabase, tenantId]);
 
-  const nav = allNavItems.filter((item) => sectionsWithContent.has(item.slug));
+  const nav = allNavItems.filter((item) =>
+    sectionsWithContent.has(item.slug) ||
+    (item.slug === RECAP_SECTION && recapsEnabled(tenantSlug)),
+  );
 
   useEffect(() => {
     // Get initial user
