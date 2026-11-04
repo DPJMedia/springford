@@ -57,6 +57,10 @@ export async function POST(request: NextRequest) {
   }catch(error){console.error("Stripe webhook processing failed",event.id,error);await db.from("stripe_webhook_events").delete().eq("event_id",event.id).is("processed_at",null);return NextResponse.json({error:"Please retry webhook delivery"},{status:503});}
 }
 async function processStripeEvent(event: Stripe.Event) {
+  // Recap billing has its own signed endpoint and entitlement tables.
+  const object = event.data.object;
+  if ("metadata" in object && object.metadata?.purpose === "meeting_recaps")
+    return NextResponse.json({ received: true });
   if (event.type === "customer.subscription.deleted") {
     await clearStripeSubscriptionFromProfile((event.data.object as Stripe.Subscription).id);
     return NextResponse.json({ received: true });

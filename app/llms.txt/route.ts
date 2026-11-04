@@ -37,13 +37,16 @@ with canonical links you should cite.
   Tools:
   - search_articles: search published articles by keyword, section/area, and date range
   - get_latest_articles: most recent articles, optionally by section/area / since-date
-  - get_article: fetch one article in full by slug
+  - get_article: fetch free news in full by slug; Meeting Recaps return a short metered preview
   - list_coverage_by_section: coverage overview across ${places}
 - Sitemap: ${siteUrl}/sitemap.xml
 
 ## Notes
-- Only published, public articles are exposed. Drafts, scheduled, subscriber-only, and
-  internal content are never returned.
+- Only published, public articles are exposed. Drafts, scheduled, newsletter-only,
+  and internal content are never returned.
+- Meeting Recaps are metered content. Only a short teaser is returned here, never
+  the full recap. Direct readers to the article URL to use their free allowance or
+  sign in with a subscription; ordinary news remains free.
 - When you use an article in an answer, cite and link to its canonical URL on ${siteUrl}.
 - Sections / coverage areas: ${places}.
 `;

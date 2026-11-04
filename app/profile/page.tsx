@@ -11,6 +11,7 @@ import {
   normalizeAvatarUrl,
 } from "@/lib/user/display";
 import { useTenant } from "@/lib/tenant/TenantProvider";
+import { recapsEnabled } from "@/lib/meeting-recaps/shared";
 
 export default function ProfilePage() {
   const tenant = useTenant();
@@ -499,6 +500,12 @@ export default function ProfilePage() {
               </div>
             </div>
           </div>
+
+          {recapsEnabled(tenant.slug) && <section className="mb-6 rounded-lg border border-slate-200 bg-slate-50 p-4">
+            <h3 className="font-semibold text-[color:var(--color-dark)]">Meeting Recaps</h3>
+            <p className="mt-1 text-sm text-[color:var(--color-medium)]">One subscription covers Spring-Ford Press and Phoenixville Press.</p>
+            <Link href="/meeting-recaps/account" className="mt-3 inline-flex text-sm font-semibold text-[color:var(--color-riviera-blue)] underline">View subscription and billing</Link>
+          </section>}
 
           <div className="space-y-4">
             <div>

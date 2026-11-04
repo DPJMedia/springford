@@ -38,6 +38,18 @@ export function getOptimizedOgImageUrl(
   const trimmed = rawUrl.trim();
   if (!trimmed) return null;
 
+  // The article card uses a crisp SVG, while social crawlers need a raster
+  // image. Keep the same town/date template in a 1200 × 630 PNG for sharing.
+  try {
+    const recapImage = new URL(trimmed);
+    if (recapImage.pathname === "/api/meeting-recaps/thumbnail") {
+      recapImage.pathname = "/api/meeting-recaps/social-image";
+      return recapImage.href;
+    }
+  } catch {
+    // Relative and non-URL inputs retain the existing pass-through behavior.
+  }
+
   // Already a render URL — leave it alone.
   if (trimmed.includes(STORAGE_RENDER_PATH)) return trimmed;
 

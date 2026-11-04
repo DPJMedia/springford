@@ -129,7 +129,7 @@ export function NewsletterPopupBanner({
   }
 
   const dialogRef = useDialogFocus(show && !checking && variant === "full", handleDismiss);
-  if (!show || checking) return null;
+  if (!show || checking || (process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_LOCAL_RECAPS_SANDBOX === "1")) return null;
 
   const ctaHref = hasAccount ? "/subscribe" : "/signup?returnTo=/subscribe";
   const ctaLabel = hasAccount ? "Subscribe — it's free" : "Sign up — it's free";

@@ -33,7 +33,11 @@ import { normalizeArticleBodyTextForMarkdown } from "@/lib/article/normalizeArti
 import { findPublicAuthor } from "@/lib/user/publicAuthor";
 import { ArticleVideoBlock } from "@/components/ArticleVideoBlock";
 
+import { RecapAccessPanel, RecapDisclaimer } from "@/components/meeting-recaps/RecapAccessPanel";
+import { isMeetingRecap, recapsEnabled, type RecapAccess } from "@/lib/meeting-recaps/shared";
+
 type ArticleContentProps = {
+  recapAccess?: RecapAccess;
   initialArticle: Article;
   slug: string;
   /** Non-subscribers on subscriber-only articles */
@@ -44,6 +48,7 @@ export function ArticleContent({
   initialArticle,
   slug,
   subscriberArticlePaywall = false,
+  recapAccess,
 }: ArticleContentProps) {
   const router = useRouter();
   const [article, setArticle] = useState<Article>(initialArticle);
@@ -59,7 +64,7 @@ export function ArticleContent({
   const [factCheckerUsername, setFactCheckerUsername] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const supabase = createClient();
-  const { id: tenantId } = useTenant();
+  const { id: tenantId, slug: tenantSlug } = useTenant();
 
   // Analytics tracking
   const { sessionId, getCurrentScrollDepth, getTimeSpent } = usePageTracking({
@@ -571,6 +576,8 @@ export function ArticleContent({
               )}
 
               {/* Article Content — first ad between block 1 and 2, second ad at bottom */}
+              {recapAccess && recapAccess.mode !== "locked" && <p className="not-prose mb-6 rounded-lg bg-[#eef5f6] px-4 py-3 text-sm text-[#24596b]">{recapAccess.mode === "free" ? `Your free Meeting Recap · ${recapAccess.remaining} remaining. You can reread this recap anytime.` : recapAccess.mode === "staff" ? "Editorial access · All Meeting Recaps unlocked" : "Subscriber access · All Meeting Recaps unlocked on both publications"}</p>}
+              <div className={isMeetingRecap(article) ? "meeting-recap-body" : undefined} data-nosnippet={isMeetingRecap(article) ? "" : undefined}>
               {subscriberArticlePaywall ? (
                 <SubscriberArticlePaywall
                   content={article.content}
@@ -724,6 +731,10 @@ export function ArticleContent({
                   </div>
                 </>
               )}
+
+              </div>
+              {recapAccess && <RecapAccessPanel access={recapAccess} />}
+              {recapsEnabled(tenantSlug) && isMeetingRecap(article) && <RecapDisclaimer access={recapAccess} title={article.title} />}
 
               {/* Mobile Section 2: end of article */}
               <div className="mt-8 mb-8 lg:hidden not-prose">

@@ -6,8 +6,13 @@ import { useTenant } from "@/lib/tenant/TenantProvider";
 import { tenantPublicOrigin } from "@/lib/tenant/publicSiteUrl";
 
 type TenantOption = { id: string; name: string; slug: string; domain: string };
+const localPreview = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_LOCAL_RECAPS_SANDBOX === "1";
 
-export function AdminTenantSwitcher({ compact = false }: { compact?: boolean }) {
+export function AdminTenantSwitcher({
+  compact = false,
+}: {
+  compact?: boolean;
+}) {
   const { id: currentTenantId } = useTenant();
   const pathname = usePathname();
   const onOverview = pathname?.startsWith("/admin/overview") ?? false;
@@ -26,7 +31,11 @@ export function AdminTenantSwitcher({ compact = false }: { compact?: boolean }) 
         if (!cancelled && j && Array.isArray(j.tenants)) {
           setPayload({
             is_super_admin: Boolean(j.is_super_admin),
-            tenants: j.tenants as TenantOption[],
+            tenants: (j.tenants as TenantOption[]).filter(
+              (t) =>
+                !localPreview ||
+                ["spring-ford", "phoenixville"].includes(t.slug),
+            ),
           });
         }
       })
@@ -47,7 +56,8 @@ export function AdminTenantSwitcher({ compact = false }: { compact?: boolean }) 
       }
     }
     document.addEventListener("pointerdown", handlePointerDown, true);
-    return () => document.removeEventListener("pointerdown", handlePointerDown, true);
+    return () =>
+      document.removeEventListener("pointerdown", handlePointerDown, true);
   }, [open]);
 
   if (!payload || payload.tenants.length === 0) {
@@ -66,6 +76,16 @@ export function AdminTenantSwitcher({ compact = false }: { compact?: boolean }) 
       return;
     }
     const t = payload.tenants.find((x) => x.id === value);
+    if (t && localPreview) {
+      void fetch("/api/meeting-recaps/local-publication", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ publication: t.slug }),
+      }).then((response) => {
+        if (response.ok) window.location.assign("/admin/meeting-recaps");
+      });
+      return;
+    }
     if (t) {
       window.location.href = `${tenantPublicOrigin(t.domain)}/admin`;
     }
@@ -78,8 +98,7 @@ export function AdminTenantSwitcher({ compact = false }: { compact?: boolean }) 
 
   const triggerBase =
     "flex w-full min-h-[2.75rem] items-center justify-between gap-2 rounded-lg px-3 py-2 text-left transition-all bg-[var(--admin-accent)]/20 text-[var(--admin-accent)] ring-1 ring-inset ring-[var(--admin-accent)]/50";
-  const triggerCompact =
-    "min-h-[2.5rem] px-2 py-1.5 text-sm font-medium";
+  const triggerCompact = "min-h-[2.5rem] px-2 py-1.5 text-sm font-medium";
 
   return (
     <div
@@ -106,7 +125,12 @@ export function AdminTenantSwitcher({ compact = false }: { compact?: boolean }) 
           viewBox="0 0 24 24"
           aria-hidden
         >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M19 9l-7 7-7-7"
+          />
         </svg>
       </button>
 
@@ -128,7 +152,9 @@ export function AdminTenantSwitcher({ compact = false }: { compact?: boolean }) 
                 aria-selected={onOverview}
                 onClick={() => selectValue("__overview")}
                 className={`flex w-full px-3 py-2.5 text-left text-sm font-medium transition-colors hover:bg-[var(--admin-card-bg)] ${
-                  onOverview ? "text-[var(--admin-accent)]" : "text-[var(--admin-text)]"
+                  onOverview
+                    ? "text-[var(--admin-accent)]"
+                    : "text-[var(--admin-text)]"
                 }`}
               >
                 All Sites
@@ -145,7 +171,9 @@ export function AdminTenantSwitcher({ compact = false }: { compact?: boolean }) 
                   aria-selected={selected}
                   onClick={() => selectValue(t.id)}
                   className={`flex w-full px-3 py-2.5 text-left text-sm font-medium transition-colors hover:bg-[var(--admin-card-bg)] ${
-                    selected ? "text-[var(--admin-accent)]" : "text-[var(--admin-text)]"
+                    selected
+                      ? "text-[var(--admin-accent)]"
+                      : "text-[var(--admin-text)]"
                   }`}
                 >
                   {t.name}

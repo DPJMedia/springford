@@ -12,6 +12,7 @@
  *  - tenant-scoped (every query filters tenant_id)
  *  - status = 'published' AND published_at <= now() (no drafts / scheduled / future)
  *  - visibility = 'public' only (never expose newsletter-gated or admin-only stories)
+ *  - Meeting Recaps always return a bounded, labeled teaser, regardless of feature flags
  */
 
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -19,6 +20,7 @@ import { getSiteConfig } from "@/lib/seo/site";
 import { ARTICLE_LIST_COLUMNS } from "@/lib/supabase/articleQueries";
 import { parseTenantSectionConfig } from "@/lib/tenant/sectionConfigStorage";
 import type { TenantRow, ContentBlock } from "@/lib/types/database";
+import { RECAP_SECTION } from "@/lib/meeting-recaps/shared";
 
 /** Internal section slugs that aren't real coverage areas. */
 const NON_AREA_SLUGS = new Set(["hero", "latest"]);
@@ -46,8 +48,16 @@ export interface ArticleSummary {
 }
 
 export interface ArticleFull extends ArticleSummary {
-  /** Plain-markdown body, flattened from content_blocks (or legacy content). */
+  /** Full free-news markdown, or at most 650 characters of a Meeting Recaps teaser. */
   body: string;
+  access: "public" | "metered-preview";
+  accessNotice: string | null;
+}
+
+const RECAP_PREVIEW_CHARACTERS = 650;
+const RECAP_ACCESS_NOTICE = "Meeting Recaps preview. Full access is metered and may require a subscription. Open the article on the publication’s website to read with your account.";
+function isRecapRow(row: Record<string, unknown>) {
+  return (Array.isArray(row.sections) && row.sections.includes(RECAP_SECTION)) || row.section === RECAP_SECTION;
 }
 
 type ListOptions = {
@@ -89,7 +99,7 @@ function toSummary(row: Record<string, unknown>, siteUrl: string): ArticleSummar
     slug: row.slug as string,
     title: row.title as string,
     subtitle: (row.subtitle as string | null) ?? null,
-    excerpt: (row.excerpt as string | null) ?? null,
+    excerpt: typeof row.excerpt === "string" ? (isRecapRow(row) ? row.excerpt.slice(0, RECAP_PREVIEW_CHARACTERS) : row.excerpt) : null,
     url: `${siteUrl}/article/${row.slug as string}`,
     imageUrl: (row.image_url as string | null) ?? null,
     sections: cleanSections(row.sections as string[] | null),
@@ -208,7 +218,7 @@ export async function searchArticles(
   return rows;
 }
 
-/** A single published article by slug, including its body text. */
+/** Anonymous machine access: full free news, but only a teaser for every Meeting Recap. */
 export async function getArticleBySlug(
   tenant: TenantRow,
   slug: string,
@@ -224,12 +234,20 @@ export async function getArticleBySlug(
   if (error) throw new Error(error.message);
   if (!data) return null;
   const row = data as unknown as Record<string, unknown>;
+  const metered = isRecapRow(row);
+  // Do not flatten later blocks/media for recaps: those belong behind the meter.
+  // This boundary deliberately does not depend on a rollout or environment flag.
+  const firstText = Array.isArray(row.content_blocks)
+    ? [...row.content_blocks].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).find((block) => block.type === "text")?.content
+    : null;
+  const body = metered
+    ? (typeof firstText === "string" ? firstText : typeof row.content === "string" ? row.content : "").trim().slice(0, RECAP_PREVIEW_CHARACTERS)
+    : flattenArticleBody(row.content_blocks as ContentBlock[] | null, row.content as string | null);
   return {
     ...toSummary(row, siteUrl),
-    body: flattenArticleBody(
-      row.content_blocks as ContentBlock[] | null,
-      row.content as string | null,
-    ),
+    body,
+    access: metered ? "metered-preview" : "public",
+    accessNotice: metered ? RECAP_ACCESS_NOTICE : null,
   };
 }
 

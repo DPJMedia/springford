@@ -1,11 +1,14 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { ContentBlock } from "@/components/BlockEditor";
 import { normalizeArticleBodyTextForMarkdown } from "@/lib/article/normalizeArticleBodyText";
 import { ArticleVideoBlock } from "@/components/ArticleVideoBlock";
+import { RecapDisclaimer } from "@/components/meeting-recaps/RecapAccessPanel";
+import type { RecapSettings } from "@/lib/meeting-recaps/shared";
+import { createClient } from "@/lib/supabase/client";
 
 /** Same markdown component map as `app/article/[slug]/ArticleContent.tsx` (reader view). */
 const markdownComponents = {
@@ -57,6 +60,7 @@ type Props = {
   imageCaption: string;
   imageCredit: string;
   authorName: string;
+  recap?: boolean;
 };
 
 export function ArticlePreviewModal({
@@ -71,7 +75,17 @@ export function ArticlePreviewModal({
   imageCaption,
   imageCredit,
   authorName,
+  recap = false,
 }: Props) {
+  const [recapSettings, setRecapSettings] = useState<Pick<RecapSettings, "report_email" | "disclaimer">>();
+  useEffect(() => {
+    if (!open || !recap) return;
+    let ignore = false;
+    void createClient().from("meeting_recap_settings")
+      .select("report_email,disclaimer").eq("id", "network").single()
+      .then(({ data }) => { if (!ignore && data) setRecapSettings(data); });
+    return () => { ignore = true; };
+  }, [open, recap]);
   if (!open) return null;
 
   const sorted = [...contentBlocks].sort((a, b) => a.order - b.order);
@@ -106,6 +120,7 @@ export function ArticlePreviewModal({
         <div className="min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-surface)] px-6 py-8">
           <article className="mx-auto max-w-2xl text-[color:var(--color-dark)]">
             <header className="mb-8">
+              {recap && <p className="mb-4 rounded-lg bg-[#eef5f6] p-3 text-sm text-[#24596b]">Meeting Recap · Full editorial preview. The published article uses the recap allowance, subscription and regular article advertisements.</p>}
               <h1 className="text-4xl font-black leading-tight text-[color:var(--color-dark)] md:text-5xl">
                 {title || "Untitled"}
               </h1>
@@ -178,6 +193,7 @@ export function ArticlePreviewModal({
                 </div>
               )}
             </div>
+            {recap && <RecapDisclaimer settings={recapSettings} title={title} />}
           </article>
         </div>
       </div>

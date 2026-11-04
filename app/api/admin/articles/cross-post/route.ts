@@ -1,4 +1,5 @@
 import { requireTenantAdmin } from "@/lib/api/requireTenantAdmin";
+import { isMeetingRecap, supportsMeetingRecaps } from "@/lib/meeting-recaps/shared";
 /**
  * Cross-post an article to other Press tenants ("publish to several stations at once").
  *
@@ -81,10 +82,13 @@ export async function POST(request: Request) {
     src.canonical_url || (srcDomain ? `https://www.${srcDomain}/article/${src.slug}` : null);
 
   // Which tenants may this user post to?
+  const recap = isMeetingRecap(src);
   let allowed: Set<string>;
+  let recapTargets: Set<string> | null = null;
   if (profile.is_super_admin) {
-    const { data: all } = await admin.from("tenants").select("id").eq("is_active", true);
+    const { data: all } = await admin.from("tenants").select("id,slug").eq("is_active", true);
     allowed = new Set((all ?? []).map((t) => t.id));
+    if (recap) recapTargets = new Set((all ?? []).filter((t) => supportsMeetingRecaps(t.slug)).map((t) => t.id));
   } else {
     const { data: memberships } = await admin
       .from("tenant_memberships")
@@ -92,6 +96,11 @@ export async function POST(request: Request) {
       .eq("user_id", user.id)
       .in("role", ["admin", "editor"]);
     allowed = new Set((memberships ?? []).map((m) => m.tenant_id));
+    if (recap) {
+      const { data: targets, error: targetError } = await admin.from("tenants").select("id,slug").eq("is_active", true).in("id", targetTenantIds);
+      if (targetError) return NextResponse.json({ error: "Could not verify recap publications" }, { status: 503 });
+      recapTargets = new Set((targets ?? []).filter((t) => supportsMeetingRecaps(t.slug)).map((t) => t.id));
+    }
   }
 
   // Build the content copy once (everything except identity/per-tenant fields).
@@ -114,6 +123,11 @@ export async function POST(request: Request) {
     }
     if (!allowed.has(targetTenantId)) {
       results.push({ tenantId: targetTenantId, status: "forbidden" });
+      continue;
+    }
+
+    if (recap && !recapTargets?.has(targetTenantId)) {
+      results.push({ tenantId: targetTenantId, status: "unsupported_recap_publication" });
       continue;
     }
 

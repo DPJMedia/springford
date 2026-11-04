@@ -1,26 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
+import { authPath, safeReturnTo } from "@/lib/auth/returnTo";
+
+function subscribeToLocation(listener: () => void) {
+  window.addEventListener("hashchange", listener);
+  window.addEventListener("popstate", listener);
+  return () => {
+    window.removeEventListener("hashchange", listener);
+    window.removeEventListener("popstate", listener);
+  };
+}
+const locationSnapshot = () => window.location.href;
+const emptyLocationSnapshot = () => "";
 
 export default function AuthCodeErrorPage() {
-  const [errorDetails, setErrorDetails] = useState<any>(null);
-  const [isExpired, setIsExpired] = useState(false);
-
-  useEffect(() => {
-    // Parse error from URL hash
-    const hash = window.location.hash.replace('#', '');
-    const params = new URLSearchParams(hash);
-    
-    const details = {
-      error: params.get('error'),
-      errorCode: params.get('error_code'),
-      errorDescription: params.get('error_description'),
-    };
-    
-    setErrorDetails(details);
-    setIsExpired(details.errorCode === 'otp_expired');
-  }, []);
+  const href = useSyncExternalStore(subscribeToLocation, locationSnapshot, emptyLocationSnapshot);
+  const url = href ? new URL(href) : null;
+  const returnTo = safeReturnTo(url?.searchParams.get("returnTo"));
+  const params = new URLSearchParams(url?.hash.slice(1) || "");
+  const errorDescription = params.get("error_description");
+  const isExpired = params.get("error_code") === "otp_expired";
 
   return (
     <div className="min-h-screen bg-[color:var(--color-surface)] flex items-center justify-center px-4">
@@ -36,7 +37,7 @@ export default function AuthCodeErrorPage() {
             {isExpired ? (
               <>
                 Your email confirmation link has expired or has already been used. 
-                Email confirmation links are only valid for 24 hours and can only be used once.
+                Request a new link from the sign-in screen.
               </>
             ) : (
               <>
@@ -51,23 +52,23 @@ export default function AuthCodeErrorPage() {
             </p>
             <ol className="text-sm text-blue-800 space-y-2 list-decimal list-inside">
               <li>Try logging in with your email and password</li>
-              <li>If login doesn't work, sign up again to get a fresh confirmation email</li>
-              <li>Click the new confirmation link within 24 hours</li>
+              <li>If your email is unconfirmed, use “Resend confirmation email” after signing in</li>
+              <li>Open the newest link in the same browser you used to sign up</li>
             </ol>
           </div>
 
           <div className="flex flex-col gap-3">
             <Link
-              href="/login"
+              href={authPath("/login", returnTo)}
               className="inline-flex items-center justify-center rounded-full bg-[color:var(--color-riviera-blue)] px-6 py-2.5 text-sm font-semibold text-white hover:bg-opacity-90 transition"
             >
               Try Logging In
             </Link>
             <Link
-              href="/signup"
+              href={authPath("/signup", returnTo)}
               className="inline-flex items-center justify-center rounded-full border-2 border-[color:var(--color-border)] px-6 py-2.5 text-sm font-semibold text-[color:var(--color-dark)] hover:bg-gray-50 transition"
             >
-              Sign Up Again
+              Create an account
             </Link>
             <Link
               href="/"
@@ -77,10 +78,10 @@ export default function AuthCodeErrorPage() {
             </Link>
           </div>
 
-          {errorDetails?.errorDescription && (
+          {errorDescription && (
             <div className="mt-6 pt-6 border-t border-[color:var(--color-border)]">
               <p className="text-xs text-[color:var(--color-medium)]">
-                Error: {errorDetails.errorDescription}
+                Error: {errorDescription}
               </p>
             </div>
           )}

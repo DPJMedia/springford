@@ -119,6 +119,16 @@ describe("Stripe webhook acknowledgement", () => {
     expect((await POST(request())).status).toBe(503);
     expect(state.deleted).toBe(true);
   });
+  it("does not clear donation support access for a Meeting Recaps cancellation", async () => {
+    state.event = {
+      id: "evt_recap_canceled",
+      type: "customer.subscription.deleted",
+      data: { object: { id: "sub_recaps", metadata: { purpose: "meeting_recaps" } } },
+    } as typeof state.event;
+    expect((await POST(request())).status).toBe(200);
+    expect(state.clear).not.toHaveBeenCalled();
+    expect(state.deleted).toBe(false);
+  });
   it("does not acknowledge failure to persist the completion checkpoint", async () => {
     state.checkpointError = true;
     expect((await POST(request())).status).toBe(503);

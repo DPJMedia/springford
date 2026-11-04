@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useTenant } from "@/lib/tenant/TenantProvider";
+import { recapsEnabled } from "@/lib/meeting-recaps/shared";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactElement } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -25,6 +27,7 @@ function formatRoleLabel(profile: any): string {
 }
 
 export function AdminBottomNav({ profile }: AdminBottomNavProps) {
+  const tenant = useTenant();
   const pathname = usePathname();
   const router = useRouter();
   const supabase = createClient();
@@ -34,6 +37,7 @@ export function AdminBottomNav({ profile }: AdminBottomNavProps) {
   const orderedNavItems: NavItem[] = [
     { icon: "dashboard", label: "Dashboard", href: "/admin/diffuse" },
     { icon: "article", label: "Articles", href: "/admin/articles" },
+    ...(recapsEnabled(tenant.slug) ? [{ icon: "article", label: "Meeting Recaps", href: "/admin/meeting-recaps" }] : []),
     { icon: "pencil", label: "Authors", href: "/admin/authors" },
     { icon: "users", label: "Users", href: "/admin/users", superAdminOnly: true },
     { icon: "newsletter", label: "Newsletter", href: "/admin/newsletter" },

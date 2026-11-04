@@ -8,6 +8,8 @@ import { AdminPageLayout } from "@/components/admin/AdminPageLayout";
 import type { Article, ArticleVisibility } from "@/lib/types/database";
 import { ArticleVisibilitySelector } from "@/components/ArticleVisibilitySelector";
 import { BlockEditor, ContentBlock } from "@/components/BlockEditor";
+import { RecapFields } from "@/components/meeting-recaps/RecapFields";
+import { recapsEnabled, thumbnailUrl, articleVisibilityForPublication } from "@/lib/meeting-recaps/shared";
 import { SectionSelector } from "@/components/SectionSelector";
 import { CategorySelector } from "@/components/CategorySelector";
 import { Tooltip } from "@/components/Tooltip";
@@ -25,11 +27,15 @@ import {
 export default function EditArticlePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [article, setArticle] = useState<Article | null>(null);
+  const { id: tenantId, slug: tenantSlug } = useTenant();
   const [title, setTitle] = useState("");
   const [subtitle, setSubtitle] = useState("");
   const [excerpt, setExcerpt] = useState("");
   const [contentBlocks, setContentBlocks] = useState<ContentBlock[]>([]);
   const [sections, setSections] = useState<string[]>([]);
+  const [meetingTown, setMeetingTown] = useState("");
+  const [meetingDate, setMeetingDate] = useState("");
+  const isRecap = recapsEnabled(tenantSlug) && sections.includes("meeting-recaps");
   const [category, setCategory] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   
@@ -71,7 +77,6 @@ export default function EditArticlePage({ params }: { params: Promise<{ id: stri
   const router = useRouter();
   const searchParams = useSearchParams();
   const supabase = createClient();
-  const { id: tenantId } = useTenant();
 
   useEffect(() => {
     checkAdminAndLoad();
@@ -136,6 +141,8 @@ export default function EditArticlePage({ params }: { params: Promise<{ id: stri
         setContentBlocks([{ id: "1", type: "text", content: "", order: 0 }]);
       }
 
+      setMeetingTown(data.meeting_town || "");
+      setMeetingDate(data.meeting_date?.slice(0,10) || "");
       // Load sections (with fallback to legacy section)
       if (data.sections && Array.isArray(data.sections) && data.sections.length > 0) {
         setSections(data.sections);
@@ -251,6 +258,14 @@ export default function EditArticlePage({ params }: { params: Promise<{ id: stri
       return;
     }
 
+    if (sections.includes("meeting-recaps") && !recapsEnabled(tenantSlug)) {
+      setError("Meeting Recaps is available on Spring-Ford Press and Phoenixville Press.");
+      return;
+    }
+    if (isRecap && (!meetingTown.trim() || !meetingDate)) {
+      setError("Choose the meeting town and date for the automatic recap thumbnail.");
+      return;
+    }
     if (sections.length === 0) {
       setError("Please select at least one section");
       return;
@@ -278,7 +293,7 @@ export default function EditArticlePage({ params }: { params: Promise<{ id: stri
       let imageUrl = currentImageUrl;
 
       // Upload new featured image if provided
-      if (useFeaturedImage && imageFile) {
+      if (!isRecap && useFeaturedImage && imageFile) {
         const fileExt = imageFile.name.split(".").pop();
         const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
 
@@ -350,16 +365,17 @@ export default function EditArticlePage({ params }: { params: Promise<{ id: stri
           excerpt: excerpt || null,
           content: legacyContent, // Legacy
           content_blocks: contentBlocks, // New
-          image_url: imageUrl,
-          image_caption: useFeaturedImage ? imageCaption || null : null,
-          image_credit: useFeaturedImage ? imageCredit || null : null,
-          use_featured_image: useFeaturedImage,
+          image_url: isRecap ? thumbnailUrl(meetingTown.trim(), meetingDate) : imageUrl,
+          image_caption: !isRecap && useFeaturedImage ? imageCaption || null : null,
+          image_credit: !isRecap && useFeaturedImage ? imageCredit || null : null,
+          use_featured_image: isRecap || useFeaturedImage,
           updated_at: new Date().toISOString(),
           status,
           published_at: publishedAt,
           scheduled_for: scheduledTime,
           section: sections[0] || "general", // Legacy
           sections: sections, // New
+          ...(recapsEnabled(tenantSlug) ? { meeting_town: isRecap ? meetingTown.trim() : null, meeting_date: isRecap ? meetingDate : null } : {}),
           category: category || null,
           tags: tagsArray,
           is_featured: isFeatured,
@@ -371,7 +387,7 @@ export default function EditArticlePage({ params }: { params: Promise<{ id: stri
           sponsor_url: isAdvertisement && sponsorUrl.trim() ? sponsorUrl.trim() : null,
           ai_assisted: aiAssisted,
           ai_fact_checker_id: aiAssisted ? aiFactCheckerId : null,
-          visibility,
+          visibility: articleVisibilityForPublication(visibility, tenantSlug),
           meta_title: metaTitle || null,
           meta_description: metaDescription || null,
           author_name: poweredByDiffuse 
@@ -608,7 +624,7 @@ export default function EditArticlePage({ params }: { params: Promise<{ id: stri
               )}
 
               {/* Cross-post: also publish this article to other tenant sites. */}
-              <CrossPostSelector value={crossPostTenantIds} onChange={setCrossPostTenantIds} />
+              <CrossPostSelector value={crossPostTenantIds} onChange={setCrossPostTenantIds} recap={isRecap} />
 
               <div>
                 <label className="block text-sm font-semibold text-[var(--admin-text)] mb-2">
@@ -650,12 +666,14 @@ export default function EditArticlePage({ params }: { params: Promise<{ id: stri
             </div>
           </div>
 
+          {recapsEnabled(tenantSlug) && <p className="mb-3 text-sm text-[var(--admin-text-muted)]">Regular news is free. Selecting Meeting Recaps applies the shared recap allowance and subscription automatically. Admin-only content remains private.</p>}
           <ArticleVisibilitySelector
             value={visibility}
             onChange={setVisibility}
             disabled={saving}
           />
 
+          {!isRecap && <>
           {/* Featured Image */}
           <div className="bg-[var(--admin-card-bg)] rounded-lg border border-[var(--admin-border)] p-6">
             <h2 className="text-xl font-semibold text-white mb-4">Featured Image (Cover)</h2>
@@ -768,6 +786,8 @@ export default function EditArticlePage({ params }: { params: Promise<{ id: stri
             )}
           </div>
 
+          </>}
+
           {/* Content Blocks */}
           <div className="bg-[var(--admin-card-bg)] rounded-lg border border-[var(--admin-border)] p-6">
             <h2 className="text-xl font-semibold text-white mb-4">Article Content</h2>
@@ -778,6 +798,7 @@ export default function EditArticlePage({ params }: { params: Promise<{ id: stri
           <div className="bg-[var(--admin-card-bg)] rounded-lg border border-[var(--admin-border)] p-6">
             <h2 className="text-xl font-semibold text-white mb-4">Sections *</h2>
             <SectionSelector selectedSections={sections} onChange={setSections} />
+            {isRecap && <RecapFields town={meetingTown} date={meetingDate} onTownChange={setMeetingTown} onDateChange={setMeetingDate} />}
           </div>
 
           {/* Category & Tags */}
@@ -1027,9 +1048,10 @@ export default function EditArticlePage({ params }: { params: Promise<{ id: stri
         excerpt={excerpt}
         contentBlocks={contentBlocks}
         legacyContent=""
-        imageUrl={useFeaturedImage ? imagePreview || currentImageUrl : null}
-        imageCaption={imageCaption}
-        imageCredit={imageCredit}
+        imageUrl={isRecap ? thumbnailUrl(meetingTown, meetingDate) : useFeaturedImage ? imagePreview || currentImageUrl : null}
+        imageCaption={isRecap ? "" : imageCaption}
+        imageCredit={isRecap ? "" : imageCredit}
+        recap={isRecap}
         authorName={authorName}
       />
     </>

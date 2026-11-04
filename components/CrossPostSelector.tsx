@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTenant } from "@/lib/tenant/TenantProvider";
+import { supportsMeetingRecaps } from "@/lib/meeting-recaps/shared";
 
 type TenantOption = { id: string; name: string; slug: string; domain: string };
 
@@ -13,9 +14,11 @@ type TenantOption = { id: string; name: string; slug: string; domain: string };
 export function CrossPostSelector({
   value,
   onChange,
+  recap = false,
 }: {
   value: string[];
   onChange: (ids: string[]) => void;
+  recap?: boolean;
 }) {
   const current = useTenant();
   const [options, setOptions] = useState<TenantOption[]>([]);
@@ -47,8 +50,9 @@ export function CrossPostSelector({
     onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
   }
 
+  const availableOptions = recap ? options.filter((option) => supportsMeetingRecaps(option.slug)) : options;
   if (loading) return null;
-  if (options.length === 0) return null; // nothing to cross-post to
+  if (availableOptions.length === 0) return null; // nothing to cross-post to
 
   return (
     <div className="space-y-2 rounded-lg border border-[var(--admin-border)] bg-[var(--admin-table-header-bg)] p-4">
@@ -58,7 +62,7 @@ export function CrossPostSelector({
         to this one as the original (so the sites don&rsquo;t compete in search).
       </p>
       <div className="flex flex-col gap-2 pt-1">
-        {options.map((t) => (
+        {availableOptions.map((t) => (
           <label key={t.id} className="flex items-center gap-2 text-sm text-[var(--admin-text)] cursor-pointer">
             <input
               type="checkbox"

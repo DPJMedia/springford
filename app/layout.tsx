@@ -10,6 +10,7 @@ import {
   parseTenantSectionConfig,
 } from "@/lib/tenant/parseSectionConfig";
 import { TenantProvider } from "@/lib/tenant/TenantProvider";
+import { LocalTestingBar } from "@/components/meeting-recaps/LocalTestingBar";
 import "./globals.css";
 
 const redHatDisplay = Red_Hat_Display({
@@ -109,6 +110,7 @@ export default async function RootLayout({
         className={`${redHatDisplay.variable} ${newsreader.variable} ${playfair.variable} ${spaceGrotesk.variable} ${dancingScript.variable} antialiased bg-[color:var(--color-surface)] text-[color:var(--color-text)]`}
       >
         <TenantProvider value={tenantContext}>
+          <LocalTestingBar />
           <OrganizationJsonLd tenant={tenantRow} />
           {children}
         </TenantProvider>

@@ -21,6 +21,7 @@ const TOWN_COUNCIL_FILTERS = [
 ];
 
 const SECTION_TITLES: Record<string, string> = {
+  "meeting-recaps": "Meeting Recaps",
   "town-council": "Town Council",
   "business": "Business",
   "sports-entertainment": "Sports & Entertainment",

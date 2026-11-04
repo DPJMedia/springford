@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { Suspense, useState, useMemo, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { authPath, safeReturnTo } from "@/lib/auth/returnTo";
 import Link from "next/link";
 import { useTenant } from "@/lib/tenant/TenantProvider";
 
@@ -63,7 +64,9 @@ function validatePasswordRequirements(password: string) {
   return hasMinLength && hasSpecialOrNumber;
 }
 
-export default function ResetPasswordPage() {
+function ResetPasswordContent() {
+  const searchParams = useSearchParams();
+  const returnTo = safeReturnTo(searchParams.get("returnTo"));
   const { name: siteName } = useTenant();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -76,15 +79,16 @@ export default function ResetPasswordPage() {
   const [sessionReady, setSessionReady] = useState(false);
   const [hasSession, setHasSession] = useState(false);
   const router = useRouter();
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   // Ensure we have a session from the reset link (established by auth/callback)
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setHasSession(!!session);
-      setSessionReady(true);
-    });
-  }, []);
+    let mounted = true;
+    void supabase.auth.getUser().then(({ data: { user } }) => {
+      if (mounted) { setHasSession(!!user); setSessionReady(true); }
+    }).catch(() => { if (mounted) setSessionReady(true); });
+    return () => { mounted = false; };
+  }, [supabase]);
 
   const passwordStrength = useMemo(() => calculatePasswordStrength(password), [password]);
   const meetsRequirements = useMemo(() => validatePasswordRequirements(password), [password]);
@@ -126,7 +130,8 @@ export default function ResetPasswordPage() {
       setLoading(false);
       // Redirect to home after 2 seconds
       setTimeout(() => {
-        router.push("/");
+        router.replace(returnTo);
+        router.refresh();
       }, 2000);
     }
   };
@@ -156,13 +161,13 @@ export default function ResetPasswordPage() {
               Your reset link may have expired or is invalid. Please request a new password reset link.
             </p>
             <Link
-              href="/forgot-password"
+              href={authPath("/forgot-password", returnTo)}
               className="inline-block rounded-full bg-[color:var(--color-riviera-blue)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#2b7a92]"
             >
               Request new reset link
             </Link>
             <div className="mt-4">
-              <Link href="/login" className="text-sm text-[color:var(--color-medium)] hover:underline">
+              <Link href={authPath("/login", returnTo)} className="text-sm text-[color:var(--color-medium)] hover:underline">
                 ← Back to login
               </Link>
             </div>
@@ -182,7 +187,7 @@ export default function ResetPasswordPage() {
               Password Reset Successful!
             </h2>
             <p className="text-sm text-[color:var(--color-medium)] mb-6 leading-relaxed">
-              Your password has been updated. Redirecting you to the homepage...
+              Your password has been updated. Taking you back to the site…
             </p>
             <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-[color:var(--color-riviera-blue)] border-r-transparent"></div>
           </div>
@@ -338,7 +343,7 @@ export default function ResetPasswordPage() {
                         type="button"
                         onClick={() => {
                           setShowWeakPasswordWarning(false);
-                          handleResetPassword(new Event('submit') as any);
+                          void handleResetPassword({ preventDefault() {} } as React.FormEvent);
                         }}
                         className="px-3 py-1.5 text-xs font-semibold bg-yellow-600 text-white hover:bg-yellow-700 rounded transition"
                       >
@@ -362,7 +367,7 @@ export default function ResetPasswordPage() {
 
         <div className="mt-4 text-center">
           <Link
-            href="/login"
+            href={authPath("/login", returnTo)}
             className="text-sm text-[color:var(--color-medium)] hover:text-[color:var(--color-dark)]"
           >
             ← Back to login
@@ -373,3 +378,7 @@ export default function ResetPasswordPage() {
   );
 }
 
+
+export default function ResetPasswordPage() {
+  return <Suspense fallback={<p className="p-8 text-center">Loading…</p>}><ResetPasswordContent /></Suspense>;
+}

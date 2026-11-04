@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTenant } from "@/lib/tenant/TenantProvider";
+import { authPath, safeReturnTo } from "@/lib/auth/returnTo";
+import { recapsEnabled } from "@/lib/meeting-recaps/shared";
 
 function buildCallbackUrl(params: { returnTo?: string }) {
   const search = new URLSearchParams();
@@ -93,9 +95,9 @@ const USERNAME_REGEX = /^[a-zA-Z0-9_]+$/;
 const USERNAME_MIN = 3;
 
 function SignupPageContent() {
-  const { name: siteName } = useTenant();
+  const { name: siteName, slug: tenantSlug } = useTenant();
   const searchParams = useSearchParams();
-  const returnTo = searchParams.get("returnTo") || "/subscribe";
+  const returnTo = safeReturnTo(searchParams.get("returnTo"), "/subscribe");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -195,7 +197,7 @@ function SignupPageContent() {
               Check Your Email!
             </h2>
             <p className="text-sm text-[color:var(--color-medium)] mb-4 leading-relaxed">
-              Thank you for signing up! We've sent a confirmation email to:
+              Thank you for signing up! We’ve sent a confirmation email to:
             </p>
             <p className="text-sm font-semibold text-[color:var(--color-dark)] bg-gray-50 px-4 py-2 rounded-md mb-4">
               {email}
@@ -208,7 +210,7 @@ function SignupPageContent() {
             </p>
             <div className="mt-6 pt-6 border-t border-[color:var(--color-border)]">
               <p className="text-xs text-[color:var(--color-medium)]">
-                Didn't receive the email? Check your spam folder or{" "}
+                Didn’t receive the email? Check your spam folder or{" "}
                 <button
                   onClick={() => setSuccess(false)}
                   className="text-[color:var(--color-riviera-blue)] hover:underline font-semibold"
@@ -241,7 +243,7 @@ function SignupPageContent() {
             </h1>
           </Link>
           <p className="text-sm text-[color:var(--color-medium)] mt-2">
-            Create your account to access all content
+            {recapsEnabled(tenantSlug) ? "Create one account for both Press publications" : "Create your account to access all content"}
           </p>
         </div>
 
@@ -423,7 +425,7 @@ function SignupPageContent() {
                         type="button"
                         onClick={() => {
                           setShowWeakPasswordWarning(false);
-                          handleSignup(new Event('submit') as any);
+                          void handleSignup({ preventDefault() {} } as React.FormEvent);
                         }}
                         className="px-3 py-1.5 text-xs font-semibold bg-yellow-600 text-white hover:bg-yellow-700 rounded transition"
                       >
@@ -447,7 +449,7 @@ function SignupPageContent() {
           <div className="mt-4 text-center text-sm text-[color:var(--color-medium)]">
             Already have an account?{" "}
             <Link
-              href="/login"
+              href={authPath("/login", returnTo)}
               className="font-semibold text-[color:var(--color-riviera-blue)] hover:underline"
             >
               Sign in

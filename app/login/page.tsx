@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/client";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useTenant } from "@/lib/tenant/TenantProvider";
+import { authPath, safeReturnTo } from "@/lib/auth/returnTo";
+import { recapsEnabled } from "@/lib/meeting-recaps/shared";
 
 function buildCallbackUrl(returnTo?: string) {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
@@ -31,14 +33,16 @@ async function signInWithGoogle(returnTo?: string) {
 }
 
 function LoginPageContent() {
-  const { name: siteName } = useTenant();
+  const { name: siteName, slug: tenantSlug } = useTenant();
   const searchParams = useSearchParams();
-  const returnTo = searchParams.get("returnTo") || "/";
+  const returnTo = safeReturnTo(searchParams.get("returnTo"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsConfirmation, setNeedsConfirmation] = useState(false);
+  const [confirmationSent, setConfirmationSent] = useState(false);
   const router = useRouter();
   const supabase = createClient();
 
@@ -46,6 +50,8 @@ function LoginPageContent() {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setNeedsConfirmation(false);
+    setConfirmationSent(false);
 
     const { error } = await supabase.auth.signInWithPassword({
       email,
@@ -54,12 +60,26 @@ function LoginPageContent() {
 
     if (error) {
       setError(error.message);
+      setNeedsConfirmation(error.code === "email_not_confirmed");
       setLoading(false);
     } else {
       router.push(returnTo);
       router.refresh();
     }
   };
+
+  async function resendConfirmation() {
+    setLoading(true);
+    setError(null);
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: buildCallbackUrl(returnTo) },
+    });
+    if (error) setError(error.message);
+    else setConfirmationSent(true);
+    setLoading(false);
+  }
 
   return (
     <div className="min-h-screen bg-[color:var(--color-surface)] flex items-center justify-center px-4">
@@ -71,7 +91,7 @@ function LoginPageContent() {
             </h1>
           </Link>
           <p className="text-sm text-[color:var(--color-medium)] mt-2">
-            Sign in to access your account
+            {recapsEnabled(tenantSlug) ? "Sign in to your account on either Press publication" : "Sign in to access your account"}
           </p>
         </div>
 
@@ -161,6 +181,9 @@ function LoginPageContent() {
               </div>
             )}
 
+            {needsConfirmation && <button type="button" disabled={loading} onClick={() => void resendConfirmation()} className="text-sm font-semibold text-[color:var(--color-riviera-blue)] underline disabled:opacity-50">Resend confirmation email</button>}
+            {confirmationSent && <p role="status" className="text-sm text-green-800">Confirmation email sent. Follow the link to confirm your account.</p>}
+
             <button
               type="submit"
               disabled={loading}
@@ -172,7 +195,7 @@ function LoginPageContent() {
 
           <div className="mt-4 text-center">
             <Link
-              href="/forgot-password"
+              href={authPath("/forgot-password", returnTo)}
               className="text-xs text-[color:var(--color-medium)] hover:text-[color:var(--color-riviera-blue)] font-semibold"
             >
               Forgot your password?
@@ -181,10 +204,10 @@ function LoginPageContent() {
 
           <div className="mt-6 p-4 bg-gray-50 rounded-lg text-center">
             <p className="text-sm text-[color:var(--color-medium)] mb-3">
-              Don't have an account?
+              Don’t have an account?
             </p>
             <Link
-              href={returnTo !== "/" ? `/signup?returnTo=${encodeURIComponent(returnTo)}` : "/signup"}
+              href={authPath("/signup", returnTo)}
               className="inline-flex w-full items-center justify-center rounded-full border-2 border-[color:var(--color-riviera-blue)] px-4 py-2.5 text-sm font-semibold text-[color:var(--color-riviera-blue)] hover:bg-[color:var(--color-riviera-blue)] hover:text-white transition"
             >
               Create Account

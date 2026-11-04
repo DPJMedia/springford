@@ -32,7 +32,7 @@ export async function middleware(request: NextRequest) {
 
   if (shouldUseSpringFordFallback(normalizedHost)) {
     const slugOverride =
-      process.env.NEXT_PUBLIC_LOCAL_TENANT_SLUG?.trim() || "spring-ford";
+      (process.env.NODE_ENV === "development" && isLocalhostOrLoopback(normalizedHost) && process.env.MEETING_RECAPS_LOCAL_SANDBOX === "1" ? request.cookies.get("press_local_publication")?.value : null) || process.env.NEXT_PUBLIC_LOCAL_TENANT_SLUG?.trim() || "spring-ford";
     tenant = await fetchTenantBySlug(slugOverride);
     // localhost only: if this DB has no row for that slug, use the first active tenant so `npm run dev` works.
     if (!tenant && isLocalhostOrLoopback(normalizedHost) && process.env.NODE_ENV === "development") {

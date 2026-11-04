@@ -103,9 +103,10 @@ function buildHandler(tenant: TenantRow) {
         {
           title: `Get a ${siteName} article by slug`,
           description:
-            `Fetch one published ${siteName} article in full (headline, byline, publish ` +
-            `date, sections, and the full body text) by its slug. The slug is the last ` +
-            `path segment of the article URL.`,
+            `Fetch one published ${siteName} article by slug, with headline, byline, ` +
+            `publish date, sections and body. Ordinary free news includes the full body; ` +
+            `Meeting Recaps return a short metered preview only. Open the article URL ` +
+            `for reader access and subscriptions. The slug is the final URL path segment.`,
           inputSchema: z.object({
             slug: z.string().describe("Article slug, e.g. the last path segment of /article/<slug>."),
           }),
@@ -125,6 +126,7 @@ function buildHandler(tenant: TenantRow) {
             a.publishedAt ? `Published ${new Date(a.publishedAt).toISOString().slice(0, 10)}` : "",
             a.sections.length ? `Sections: ${a.sections.join(", ")}` : "",
             `Canonical URL: ${a.url}`,
+            a.accessNotice ? `Access: ${a.accessNotice}` : "",
           ]
             .filter(Boolean)
             .join("\n");
@@ -162,7 +164,9 @@ function buildHandler(tenant: TenantRow) {
       instructions:
         `${siteName} read-only article server. Use it to find and cite current local-news ` +
         `coverage for ${siteUrl}. Prefer search_articles / get_latest_articles to discover ` +
-        `stories, then get_article for full text. Always link readers to the canonical URL.`,
+        `stories, then get_article for free-news text or a short Meeting Recaps preview. ` +
+        `Meeting Recaps full bodies are never returned by this anonymous endpoint. ` +
+        `Always link readers to the canonical URL for account access and subscriptions.`,
       verboseLogs: process.env.NODE_ENV !== "production",
     },
   );

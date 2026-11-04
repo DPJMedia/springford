@@ -1,11 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { authPath, safeReturnTo } from "@/lib/auth/returnTo";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
 import { useTenant } from "@/lib/tenant/TenantProvider";
 
-export default function ForgotPasswordPage() {
+function ForgotPasswordContent() {
+  const searchParams = useSearchParams();
+  const returnTo = safeReturnTo(searchParams.get("returnTo"));
   const { name: siteName } = useTenant();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
@@ -19,7 +23,7 @@ export default function ForgotPasswordPage() {
     setError(null);
 
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+      redirectTo: `${window.location.origin}/auth/callback?${new URLSearchParams({ next: `/reset-password?${new URLSearchParams({ returnTo })}` })}`,
     });
 
     if (error) {
@@ -41,7 +45,7 @@ export default function ForgotPasswordPage() {
               Check Your Email!
             </h2>
             <p className="text-sm text-[color:var(--color-medium)] mb-4 leading-relaxed">
-              We've sent a password reset link to:
+              We’ve sent a password reset link to:
             </p>
             <p className="text-sm font-semibold text-[color:var(--color-dark)] bg-gray-50 px-4 py-2 rounded-md mb-4">
               {email}
@@ -51,7 +55,7 @@ export default function ForgotPasswordPage() {
             </p>
             <div className="mt-6 pt-6 border-t border-[color:var(--color-border)]">
               <p className="text-xs text-[color:var(--color-medium)]">
-                Didn't receive the email? Check your spam folder or{" "}
+                Didn’t receive the email? Check your spam folder or{" "}
                 <button
                   onClick={() => setSuccess(false)}
                   className="text-[color:var(--color-riviera-blue)] hover:underline font-semibold"
@@ -63,7 +67,7 @@ export default function ForgotPasswordPage() {
           </div>
           <div className="mt-4 text-center">
             <Link
-              href="/login"
+              href={authPath("/login", returnTo)}
               className="text-sm text-[color:var(--color-medium)] hover:text-[color:var(--color-dark)]"
             >
               ← Back to login
@@ -129,7 +133,7 @@ export default function ForgotPasswordPage() {
           <div className="mt-4 text-center text-sm text-[color:var(--color-medium)]">
             Remember your password?{" "}
             <Link
-              href="/login"
+              href={authPath("/login", returnTo)}
               className="font-semibold text-[color:var(--color-riviera-blue)] hover:underline"
             >
               Sign in
@@ -141,3 +145,7 @@ export default function ForgotPasswordPage() {
   );
 }
 
+
+export default function ForgotPasswordPage() {
+  return <Suspense fallback={<p className="p-8 text-center">Loading…</p>}><ForgotPasswordContent /></Suspense>;
+}

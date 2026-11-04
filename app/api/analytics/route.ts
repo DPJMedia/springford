@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getTenantForApiRoute } from "@/lib/tenant/getTenantForApiRoute";
 import { isSameOriginRequest } from "@/lib/http/sameOrigin";
+import { validLocalRequest } from "@/lib/meeting-recaps/server";
 import { allowRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const COOKIE = "press_analytics_session";
@@ -121,6 +122,7 @@ const schemas = {
   }),
 };
 export async function POST(request: NextRequest) {
+  if (validLocalRequest(request)) return new NextResponse(null,{status:204});
   if (!isSameOriginRequest(request))
     return new NextResponse(null, { status: 403 });
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY)

@@ -1,5 +1,6 @@
 let analyticsSession: Promise<Response> | undefined;
 async function sendAnalytics(event: string, data: Record<string, unknown>) {
+  if (process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_LOCAL_RECAPS_SANDBOX === "1") return;
   analyticsSession ??= fetch("/api/analytics", { credentials: "same-origin" });
   const initialized = await analyticsSession;
   if (!initialized.ok) { analyticsSession = undefined; return; }

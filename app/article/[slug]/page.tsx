@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { ArticleJsonLd } from "@/components/seo/ArticleJsonLd";
+import { MeetingRecapReader } from "@/components/meeting-recaps/MeetingRecapReader";
+import { isMeetingRecap, recapsEnabled, recapPreview } from "@/lib/meeting-recaps/shared";
 import { ArticleContent } from "./ArticleContent";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -154,7 +156,13 @@ export default async function ArticlePage({
 
   if (visibility === "admin_only" && !isAdminUser) notFound();
 
-  const canReadFull = canReadFullArticleContent(visibility, {
+  if (isMeetingRecap(article)) {
+    if (!recapsEnabled(tenant.slug)) notFound();
+    const preview = recapPreview(article);
+    return <><ArticleJsonLd article={preview} tenant={tenant} /><MeetingRecapReader article={preview} /></>;
+  }
+
+  const canReadFull = recapsEnabled(tenant.slug) || canReadFullArticleContent(visibility, {
     newsletterSubscribed,
     isAdmin: isAdminUser,
   });

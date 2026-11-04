@@ -51,3 +51,6 @@ next-env.d.ts
 # business PII — never commit. Only source code under /outreach/ is tracked.
 /outreach/data/
 /outreach/output/
+
+# Local Meeting Recaps runtime and synthetic database
+/.local-meeting-recaps/

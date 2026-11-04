@@ -70,6 +70,9 @@ export interface AuthorWithTenants extends AuthorRow {
 }
 
 export interface Article {
+  meeting_date?: string | null;
+  meeting_town?: string | null;
+  recap_group_id?: string | null;
   id: string;
   created_at: string;
   updated_at: string;

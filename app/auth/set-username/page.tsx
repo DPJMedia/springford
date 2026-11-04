@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTenant } from "@/lib/tenant/TenantProvider";
+import { safeReturnTo } from "@/lib/auth/returnTo";
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_]+$/;
 const MIN_LENGTH = 3;
@@ -12,7 +13,7 @@ function SetUsernameContent() {
   const { name: siteName } = useTenant();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const returnTo = searchParams.get("returnTo") || searchParams.get("next") || "/";
+  const returnTo = safeReturnTo(searchParams.get("returnTo") || searchParams.get("next"));
   const supabase = createClient();
 
   const [username, setUsername] = useState("");
@@ -76,7 +77,7 @@ function SetUsernameContent() {
       return;
     }
 
-    const path = returnTo.startsWith("/") ? returnTo : `/${returnTo}`;
+    const path = safeReturnTo(returnTo);
     const url = path === "/" ? "/auth/confirm" : `${path}${path.includes("?") ? "&" : "?"}welcome=1`;
     router.replace(url);
   }
