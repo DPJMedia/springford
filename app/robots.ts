@@ -17,7 +17,13 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     rules: [
       {
         userAgent: "*",
-        allow: "/",
+        // Recap artwork is public and used by social previews and email clients.
+        // These specific rules override the general API exclusion below.
+        allow: [
+          "/",
+          "/api/meeting-recaps/social-image",
+          "/api/meeting-recaps/thumbnail",
+        ],
         disallow: [
           "/admin",
           "/api/",
