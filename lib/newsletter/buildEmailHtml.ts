@@ -1,6 +1,7 @@
 import type { TenantContextValue } from "@/lib/tenant/TenantProvider";
 import type { TenantRow } from "@/lib/types/database";
 import { getSiteConfig } from "@/lib/seo/site";
+import { newsletterImageUrl } from "./imageUrl";
 
 /** URLs and labels for newsletter HTML (per-tenant). */
 export type NewsletterEmailBranding = {
@@ -458,7 +459,15 @@ function renderBlocks(
     articleBuffer = [];
   }
 
-  for (const block of blocks) {
+  for (const savedBlock of blocks) {
+    // Normalize at rendering time so saved templates, drafts, scheduled campaigns,
+    // and previews all receive the same complete, email-compatible image URLs.
+    const block: NewsletterBlock = {
+      ...savedBlock,
+      articleImageUrl: newsletterImageUrl(savedBlock.articleImageUrl, b.siteUrl),
+      imageUrl: newsletterImageUrl(savedBlock.imageUrl, b.siteUrl),
+      adImageUrl: newsletterImageUrl(savedBlock.adImageUrl, b.siteUrl),
+    };
     if (block.type === 'article') {
       articleBuffer.push(block);
     } else {
